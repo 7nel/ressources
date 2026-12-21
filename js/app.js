@@ -52,11 +52,11 @@ const ROUTES = {
   bilan: { mod: Bilan, nav: 'eleves' },
   suivi: { mod: Suivi, nav: 'suivi' },
   bilancr: { mod: BilanCR, nav: 'eleves' }, // plus dans le menu ; bouton « Bilan CR » sur la page Élèves (coordination)
-  cps: { mod: CPS, nav: 'eleves' },
-  cpssaisie: { mod: CPSSaisie, nav: 'eleves' },
-  cpsforms: { mod: CPSForms, nav: 'eleves' },
-  cpsqr: { mod: CPSQr, nav: 'eleves' },
-  cpsfiche: { mod: CPSFiche, nav: 'eleves' },
+  cps: { mod: CPS, nav: 'cps' },
+  cpssaisie: { mod: CPSSaisie, nav: 'cps' },
+  cpsforms: { mod: CPSForms, nav: 'cps' },
+  cpsqr: { mod: CPSQr, nav: 'cps' },
+  cpsfiche: { mod: CPSFiche, nav: 'cps' },
   coaching: { mod: Coaching, nav: 'eleves' },
   parametres: { mod: Parametres, nav: 'parametres' }, // plus dans le menu ; accessible par #/parametres (coordination)
   profil: { mod: { render: () => welcome(true) }, nav: 'profil' },
@@ -64,7 +64,10 @@ const ROUTES = {
 const MENU = [
   ['accueil', 'Accueil', 'home'], ['eleves', 'Élèves', 'users'], ['groupe', 'Saisie', 'pen'],
   ['notes', 'Notes', 'chart'], ['suivi', 'Suivi', 'trend'], ['organisation', 'Organisation', 'check'],
+  ['cps', 'CPS', 'radar', () => moi()?.Title === 'PL'], // seulement pour PL ; les autres passent par le dossier de l'élève
 ];
+/** Entrées du menu pour le profil actif. */
+const menuVisible = () => MENU.filter(([, , , si]) => !si || si());
 
 let mainEl, sidebarEl, bannerEl, syncBarEl;
 
@@ -95,11 +98,12 @@ function renderBanner() {
 }
 
 function renderSidebar(active) {
+  if (active === 'cps' && !menuVisible().some(([r]) => r === 'cps')) active = 'eleves'; // sans entrée CPS au menu, ces écrans relèvent d'Élèves
   const m = moi();
   if (syncBarEl) syncBarEl.replaceChildren(isSandbox() && S.settings.moiId ? syncBlock(true) : h('div', { class: 'sync-bar' }, h('span'), themeBtn()));
   sidebarEl.replaceChildren(...[
     h('div', { class: 'brand' }, h('span', { class: 'brand-mark', svg: '<svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="76" fill="var(--accent)"/><g transform="translate(2 -1.5)" fill="none" stroke="var(--accent-ink)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M37,119 C36,106 38,92 37,78 C37,74 37,72 37,71"/><path d="M37,95 C39,82 49,73 62,74"/><path d="M119,58 C115,46 101,42 92,47 C81,53 83,66 97,76 C111,86 123,92 116,107 C110,119 92,121 81,110"/></g></svg>' }), h('span', null, 'Ressource', h('span', { class: 's' }, 'S'))),
-    ...MENU.map(([r, label, ic]) => {
+    ...menuVisible().map(([r, label, ic]) => {
       const isActive = active === r || (r === 'groupe' && active === 'saisie');
       return h('button', {
         type: 'button', class: 'nav-btn', 'aria-current': isActive ? 'page' : null,

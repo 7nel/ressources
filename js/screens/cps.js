@@ -1,5 +1,5 @@
-import { S, nav, back, eleve, insc, volee, nomEleve, inscriptionCourante, refresh } from '../state.js';
-import { h, card, btn, empty, notice, esc, checkbox } from '../ui.js';
+import { S, nav, back, eleve, insc, volee, volees, voleeAt, refDate, nomEleve, inscriptionsEnCours, inscriptionCourante, refresh } from '../state.js';
+import { h, card, btn, badge, field, select, empty, notice, esc, checkbox } from '../ui.js';
 import { enteteEleve } from '../voisins.js';
 import { DOMAINES, DOMAINES_COURTS, REGARDS, cpsKey, scaleBoussole, SEUIL_ECART, fmtDate, sortBy } from '../domain.js';
 
@@ -47,7 +47,51 @@ export function radarSVG(p, { moyenne = false } = {}) {
   return { svg: s, drawn: series.map(x => x.r.key) };
 }
 
+/** Avancement d'une passation (la plus récente de ce moment) : regards complets et regards manquants. */
+export function avancementCPS(inscId, moment) {
+  const p = sortBy(S.store.where('RS_CPS', c => c.InscriptionID === inscId && c.Moment === moment), 'DatePassation').at(-1) || null;
+  const complet = r => p != null && [1, 2, 3, 4, 5].every(d => p[cpsKey(d, r.key)] != null && p[cpsKey(d, r.key)] !== '');
+  return { p, faits: REGARDS.filter(complet).length, manquants: REGARDS.filter(r => !complet(r)).map(r => r.label) };
+}
+
+/** Volée montrée d'abord : celle en cours, sinon la dernière commencée, sinon la suivante (parmi celles qui ont des élèves). */
+function voleeInitiale(liste) {
+  const ref = refDate(), v = voleeAt(ref);
+  return liste.find(x => x.ID === v?.ID) || liste.filter(x => x.DateDebut <= ref).at(-1) || liste[0] || null;
+}
+
+/** Vue de la volée (menu CPS) : où en est chaque élève à l'entrée et à la sortie. */
+function vueVolee(params) {
+  const ids = new Set(S.store.all('RS_Inscriptions').map(i => i.VoleeID));
+  const liste = volees().filter(v => ids.has(v.ID));
+  const v = liste.find(x => x.ID === Number(params.volee)) || voleeInitiale(liste);
+  const head = h('div', { class: 'page-head' },
+    h('div', null, h('h1', null, 'CPS'), h('div', { class: 'sub' }, 'Compétences psychosociales : où en est chaque élève de la volée.')),
+    h('div', { class: 'btn-row' }, btn('Réponses Forms', () => nav('cpsforms'), 'secondary')));
+  if (!v) return h('div', { class: 'page' }, head, card(null, {}, empty('Aucun élève inscrit dans une volée.')));
+
+  const inscs = sortBy(inscriptionsEnCours(v.ID).filter(i => eleve(i.EleveID)).map(i => ({ i, nom: nomEleve(eleve(i.EleveID)), tri: eleve(i.EleveID).Nom || '' })), 'tri');
+  const cellule = a => h('td', null,
+    !a.p ? badge('À faire', 'neutral') : a.manquants.length ? badge(`${a.faits} sur ${REGARDS.length}`, 'warn') : badge('Complète', 'ok'),
+    a.p && a.manquants.length > 0 && h('div', { class: 'small muted' }, `Manque : ${a.manquants.join(', ').replace(' (boussole)', '')}`));
+  const lignes = inscs.map(({ i, nom }) => {
+    const entree = avancementCPS(i.ID, 'Entrée'), sortie = avancementCPS(i.ID, 'Sortie');
+    return h('tr', null,
+      h('th', { scope: 'row' }, nom), cellule(entree), cellule(sortie),
+      h('td', null, h('div', { class: 'btn-row' },
+        btn('Ouvrir', () => nav('cps', { eleve: i.EleveID, insc: i.ID }), 'secondary small', { 'aria-label': `Ouvrir les CPS de ${nom}` }),
+        btn('QR codes', () => nav('cpsqr', { insc: i.ID, moment: entree.p && !entree.manquants.length ? 'Sortie' : 'Entrée' }), 'ghost small', { 'aria-label': `QR codes de ${nom}` }))));
+  });
+  return h('div', { class: 'page' }, head,
+    h('div', { style: { maxWidth: '280px' } }, field('Volée', select(liste.map(x => ({ value: x.ID, label: x.Title })), v.ID, { onChange: ev => nav('cps', { volee: ev.target.value }) }))),
+    card(v.Title, { hint: `${fmtDate(v.DateDebut)} – ${fmtDate(v.DateFin)}. Une passation est complète avec ses ${REGARDS.length} regards : ${REGARDS.map(r => r.label).join(', ')}.` },
+      lignes.length ? h('div', { class: 'scroll-x' }, h('table', { class: 'tbl' },
+        h('thead', null, h('tr', null, ['Élève', 'Entrée', 'Sortie'].map(t => h('th', { scope: 'col' }, t)), h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Actions')))),
+        h('tbody', null, lignes))) : empty('Aucun élève dans cette volée.')));
+}
+
 export function render(params) {
+  if (!params.eleve) return vueVolee(params);
   const e = eleve(params.eleve);
   if (!e) return h('div', { class: 'page' }, notice('Élève introuvable.', 'danger'), btn('Retour à la liste', () => nav('eleves'), 'secondary'));
   const passations = sortBy(S.store.where('RS_CPS', c => c.EleveID === e.ID), 'DatePassation');
@@ -55,7 +99,7 @@ export function render(params) {
   const i = params.insc ? insc(params.insc) : inscriptionCourante(e.ID);
 
   const head = [
-    enteteEleve({ route: 'cps', eleveId: e.ID, inscId: i?.ID, params: (x, xi) => ({ eleve: x.ID, insc: xi.ID }), retour: { label: '‹ Retour au dossier', onClick: () => back('dossier', { eleve: e.ID }) } }),
+    enteteEleve({ route: 'cps', eleveId: e.ID, inscId: i?.ID, params: (x, xi) => ({ eleve: x.ID, insc: xi.ID }), retour: { label: '‹ Retour', onClick: () => back('dossier', { eleve: e.ID }) } }),
     h('div', { class: 'page-head' },
       h('div', null, h('h1', null, `CPS · ${nomEleve(e)}`), h('div', { class: 'sub' }, 'Compétences psychosociales : 5 domaines, 4 regards côte à côte, sans moyenne globale.')),
       h('div', { class: 'btn-row' },

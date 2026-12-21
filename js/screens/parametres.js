@@ -4,6 +4,10 @@ import { fmtDate, todayISO, DEFAULT_LEVEL_LABELS, GROUPES, groupeCours } from '.
 import { summarize } from '../data/import-validation.js';
 import { isDirty, sauvegarder, charger, chooseFolder, folderStatus, supportsFolder, myFileName, autoPossible } from '../sync.js';
 
+/** Volées, enseignant·es et cours de départ viennent du code : une modification faite ici n'est ni partagée ni gardée. */
+const avertDepart = quoi => isSandbox() && notice(`Modifier ici ${quoi} de départ ne change rien pour l'équipe : ce n'est pas partagé, et c'est perdu à la réouverture de l'app (sauf avec une copie locale). Pour un changement durable, il faut corriger le code du site (js/data/seed.js).`, 'warn');
+const deDepart = r => String(r?.UID || '').startsWith('seed-');
+
 function editVolee(v) {
   const f = ['Title', 'AnneeScolaire', 'DateDebut', 'DateDebutRemob', 'DateDebutReexpo', 'DateFin'];
   const els = Object.fromEntries(f.map(k => [k, input(k.startsWith('Date') ? 'date' : 'text', v?.[k] || '')]));
@@ -11,7 +15,8 @@ function editVolee(v) {
     h('div', { class: 'row' }, field('Nom', els.Title, { help: 'ex. 2026-27 V2' }), field('Année scolaire', els.AnneeScolaire)),
     h('div', { class: 'row' }, field('Début', els.DateDebut), field('Fin', els.DateFin)),
     h('div', { class: 'row' }, field('Début remobilisation', els.DateDebutRemob, { help: 'Peut tomber en milieu de semaine' }), field('Début ré-exposition', els.DateDebutReexpo)),
-    notice('Changer ces dates modifie la phase calculée des nouvelles saisies. Les suivis déjà enregistrés gardent leur phase.', 'warn')), [
+    notice('Changer ces dates modifie la phase calculée des nouvelles saisies. Les suivis déjà enregistrés gardent leur phase.', 'warn'),
+    deDepart(v) && avertDepart('une volée')), [
     { label: 'Annuler', variant: 'secondary' },
     {
       label: 'Enregistrer', onClick: async () => {
@@ -142,19 +147,22 @@ export function render() {
         h('div', { class: 'grid grid-4' }, labelInputs.map((el, k) => field(`Niveau ${k + 1}`, el))),
         levelLegend(s.labels))),
     card('Apparence', {}, seg([{ value: 'auto', label: 'Automatique' }, { value: 'light', label: 'Clair' }, { value: 'dark', label: 'Sombre' }], s.theme || 'auto', v => { s.theme = v; saveSettings(); applyTheme(); refresh(); }, 'Thème')),
-    card('Volées', { actions: [btn('+ Volée', () => editVolee(null), 'secondary small')], hint: 'Dates de phases de V2 à V5 : proposition à vérifier.' },
+    card('Volées', { actions: [btn('+ Volée', () => editVolee(null), 'secondary small')], hint: 'V3 et V4 : dates fixées le 21 décembre 2026. Phases de V2 et V5 : proposition à vérifier.' },
+      avertDepart('une volée'),
       h('div', { class: 'scroll-x' }, h('table', { class: 'tbl' },
         h('thead', null, h('tr', null, ['Volée', 'Début', 'Remob.', 'Ré-expo.', 'Fin', ''].map(x => h('th', null, x)))),
         h('tbody', null, volees().map(v => h('tr', null,
           h('td', null, v.Title), h('td', null, fmtDate(v.DateDebut)), h('td', null, fmtDate(v.DateDebutRemob)), h('td', null, fmtDate(v.DateDebutReexpo)), h('td', null, fmtDate(v.DateFin)),
           h('td', null, btn('Modifier', () => editVolee(v), 'ghost small')))))))),
     card('Enseignant·es', { actions: [btn('+ Enseignant·e', () => editEns(null), 'secondary small')] },
+      avertDepart('un·e enseignant·e'),
       h('div', { class: 'scroll-x' }, h('table', { class: 'tbl' },
         h('thead', null, h('tr', null, ['Nom', 'E-mail', 'Rôle', 'Actif', ''].map(x => h('th', null, x)))),
         h('tbody', null, S.store.all('RS_Enseignants').map(e => h('tr', null,
           h('td', null, e.Title), h('td', { class: 'small' }, e.Email), h('td', null, e.Role), h('td', null, e.Actif === false ? 'non' : 'oui'),
           h('td', null, btn('Modifier', () => editEns(e), 'ghost small')))))))),
     card('Cours', { actions: [btn('+ Cours', () => editCours(null), 'secondary small')] },
+      avertDepart('un cours'),
       h('div', { class: 'scroll-x' }, h('table', { class: 'tbl' },
         h('thead', null, h('tr', null, ['Cours', 'Enseignant·e', 'Famille', ''].map(x => h('th', null, x)))),
         h('tbody', null, coursActifs().map(c => h('tr', null,
