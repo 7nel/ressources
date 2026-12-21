@@ -36,6 +36,7 @@ export class LocalAdapter {
     for (const l of LISTS) this.db.lists[l] ||= [];
     this.db.supprimes ||= [];
     this.ensureUids();
+    this.actualiserVolees();
     this.persist();
   }
 
@@ -46,6 +47,19 @@ export class LocalAdapter {
         if (r.UID) continue;
         r.UID = String(r.Created || '') < '2026-10-07' ? `seed-${l}-${r.ID}` : newUid();
       }
+    }
+  }
+
+  /**
+   * Les volées de départ gardées dans une copie locale ou un fichier importé reprennent les dates du code,
+   * sauf si elles ont été modifiées dans les réglages (Modified ≠ Created).
+   */
+  actualiserVolees(db = this.db) {
+    const depart = new Map(buildSeed().lists.RS_Volees.map(v => [`seed-RS_Volees-${v.ID}`, v]));
+    for (const v of db.lists.RS_Volees) {
+      const ref = depart.get(v.UID);
+      if (!ref || v.Title !== ref.Title || v.Modified !== v.Created) continue;
+      for (const k of ['DateDebut', 'DateDebutRemob', 'DateDebutReexpo', 'DateFin']) v[k] = ref[k];
     }
   }
 
@@ -108,6 +122,7 @@ export class LocalAdapter {
     const next = { lists, supprimes: uidsSupprimes(data?.supprimes) };
     for (const l of LISTS) next.lists[l] ||= [];
     this.ensureUids(next);
+    this.actualiserVolees(next);
     this.db = next; // seule affectation : tout ce qui précède a pu échouer sans rien changer
     this.persist();
   }

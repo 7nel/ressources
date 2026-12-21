@@ -160,7 +160,8 @@ e-mail dans `RS_Enseignants` ; les permissions réelles restent celles du site S
 
 - Bilan CR : l'écran décrit une évolution pendant le passage, pas un effet causal de la CR. Seuils arbitraires : évolution = moyenne de (C+T)/2 de la dernière semaine cotée moins celle de la première (décompression comprise), amélioration dès +0,5 (nette dès +1,0), « en baisse » dès −0,5, entre les deux « sans évolution » ; domaine CPS « en hausse » dès +0,3. Chaque élève compte pour un (moyenne par élève, puis entre élèves). Avec peu de semaines cotées, le profil est sensible aux variations d'une semaine à l'autre.
 
-- Dates de phases des volées V2 à V5 : proposition, à corriger dans la page de réglages (`#/parametres`) → Volées.
+- Volées V3 (11 janvier – 25 mars 2027, ré-exposition dès le 8 mars) et V4 (5 avril – 14 mai 2027, remobilisation dès le 12 avril) : dates fixées le 2026-12-21. Dates de phases des volées V2 et V5 : proposition.
+- Les dates des volées de départ se corrigent dans `js/data/seed.js` : elles ne passent pas d'un·e collègue à l'autre par le dossier partagé. Une copie locale ou un fichier importé reprend les dates du code, sauf pour une volée modifiée dans les réglages.
 - Seuils arbitraires : écart CPS ≥ 1,5 ; bilan intermédiaire « à faire » dès remobilisation + 14 jours ; final dans les 10 derniers jours.
 - Les polices Atkinson Hyperlegible et Lexend sont hébergées dans le dépôt (`fonts/`) : aucune requête vers un service externe.
 - Le sigle CPS est développé « compétences psychosociales » dans le menu du dossier : à confirmer.
