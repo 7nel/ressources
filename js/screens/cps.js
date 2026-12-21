@@ -71,13 +71,13 @@ function vueVolee(params) {
   if (!v) return h('div', { class: 'page' }, head, card(null, {}, empty('Aucun élève inscrit dans une volée.')));
 
   const inscs = sortBy(inscriptionsEnCours(v.ID).filter(i => eleve(i.EleveID)).map(i => ({ i, nom: nomEleve(eleve(i.EleveID)), tri: eleve(i.EleveID).Nom || '' })), 'tri');
-  const cellule = a => h('td', null,
+  const cellule = (a, label) => h('td', { 'data-label': label },
     !a.p ? badge('À faire', 'neutral') : a.manquants.length ? badge(`${a.faits} sur ${REGARDS.length}`, 'warn') : badge('Complète', 'ok'),
     a.p && a.manquants.length > 0 && h('div', { class: 'small muted' }, `Manque : ${a.manquants.join(', ').replace(' (boussole)', '')}`));
   const lignes = inscs.map(({ i, nom }) => {
     const entree = avancementCPS(i.ID, 'Entrée'), sortie = avancementCPS(i.ID, 'Sortie');
     return h('tr', null,
-      h('th', { scope: 'row' }, nom), cellule(entree), cellule(sortie),
+      h('th', { scope: 'row' }, nom), cellule(entree, 'Entrée'), cellule(sortie, 'Sortie'),
       h('td', null, h('div', { class: 'btn-row' },
         btn('Ouvrir', () => nav('cps', { eleve: i.EleveID, insc: i.ID }), 'secondary small', { 'aria-label': `Ouvrir les CPS de ${nom}` }),
         btn('QR codes', () => nav('cpsqr', { insc: i.ID, moment: entree.p && !entree.manquants.length ? 'Sortie' : 'Entrée' }), 'ghost small', { 'aria-label': `QR codes de ${nom}` }))));
@@ -85,7 +85,7 @@ function vueVolee(params) {
   return h('div', { class: 'page' }, head,
     h('div', { style: { maxWidth: '280px' } }, field('Volée', select(liste.map(x => ({ value: x.ID, label: x.Title })), v.ID, { onChange: ev => nav('cps', { volee: ev.target.value }) }))),
     card(v.Title, { hint: `${fmtDate(v.DateDebut)} – ${fmtDate(v.DateFin)}. Une passation est complète avec ses ${REGARDS.length} regards : ${REGARDS.map(r => r.label).join(', ')}.` },
-      lignes.length ? h('div', { class: 'scroll-x' }, h('table', { class: 'tbl' },
+      lignes.length ? h('div', { class: 'scroll-x' }, h('table', { class: 'tbl cps-volee' },
         h('thead', null, h('tr', null, ['Élève', 'Entrée', 'Sortie'].map(t => h('th', { scope: 'col' }, t)), h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Actions')))),
         h('tbody', null, lignes))) : empty('Aucun élève dans cette volée.')));
 }

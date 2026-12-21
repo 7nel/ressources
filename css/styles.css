@@ -898,3 +898,15 @@ details.sub-fold > .hint { margin: 0 0 8px; }
 .coach-groupe dd div + div { margin-top: 4px; }
 .coach-vide { color: var(--muted); }
 .coach-sig { margin: 10px 0 0; font-size: .875rem; color: var(--muted); border-left: 3px solid var(--line-ctl); padding-left: 10px; }
+
+/* ---- Vue CPS d'une volée : sous 560 px, un bloc par élève (nom, entrée et sortie côte à côte, boutons) ---- */
+@media (max-width: 560px) {
+  .cps-volee, .cps-volee tbody { display: block; }
+  .cps-volee thead { display: none; } /* « Entrée » et « Sortie » sont repris dans chaque bloc par data-label */
+  .cps-volee tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .cps-volee th, .cps-volee td { padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
+  .cps-volee th, .cps-volee td:last-child { grid-column: 1 / -1; }
+  .cps-volee th { font-size: 1rem; }
+  .cps-volee td[data-label]::before { content: attr(data-label); display: block; font-size: .875rem; color: var(--muted); margin-bottom: 4px; }
+  .cps-volee .btn { min-height: 44px; }
+}
