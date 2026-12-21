@@ -32,7 +32,7 @@ function tooltip() {
   if (!tip) { tip = h('div', { class: 'chart-tip', role: 'status', hidden: true }); document.body.appendChild(tip); }
   return tip;
 }
-function wireTooltips(root, lookup) {
+export function wireTooltips(root, lookup) {
   const tip = tooltip();
   const show = (target, x, y) => {
     const d = lookup[target.dataset.k];

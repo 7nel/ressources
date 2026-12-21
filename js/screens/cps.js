@@ -1,5 +1,6 @@
 import { S, nav, back, eleve, insc, volee, volees, voleeAt, refDate, nomEleve, inscriptionsEnCours, inscriptionCourante, refresh } from '../state.js';
-import { h, card, btn, badge, field, select, empty, notice, esc, checkbox } from '../ui.js';
+import { h, card, btn, badge, field, select, seg, empty, notice, esc, checkbox } from '../ui.js';
+import { wireTooltips } from './notes-chart.js';
 import { enteteEleve } from '../voisins.js';
 import { DOMAINES, DOMAINES_COURTS, REGARDS, cpsKey, scaleBoussole, SEUIL_ECART, fmtDate, sortBy } from '../domain.js';
 
@@ -54,6 +55,78 @@ export function avancementCPS(inscId, moment) {
   return { p, faits: REGARDS.filter(complet).length, manquants: REGARDS.filter(r => !complet(r)).map(r => r.label) };
 }
 
+/* ---------- Radar de la volée : un tracé par élève, pour un regard et un moment ---------- */
+const radarVolee = { regard: 'Eleve', moment: 'Entrée', masques: new Set() }; // masques : identifiants d'inscription
+
+/** Un tracé par élève. La couleur suit le rang dans la volée, jamais l'affichage ; au-delà de 8, la teinte reprend en pointillés. */
+export function seriesRadarVolee(inscs, regard, moment) {
+  const rang = new Map([...inscs].map(x => x.i.ID).sort((a, b) => a - b).map((id, k) => [id, k]));
+  return inscs.map(({ i, nom }) => {
+    const { p } = avancementCPS(i.ID, moment);
+    const brut = [1, 2, 3, 4, 5].map(d => p?.[cpsKey(d, regard)]);
+    const complet = brut.every(x => x != null && x !== '');
+    const k = rang.get(i.ID);
+    return { id: i.ID, nom, brut: complet ? brut.map(Number) : null, couleur: `var(--cat${k % 8 + 1})`, tirets: k >= 8 };
+  });
+}
+
+function radarVoleeSVG(series, regard, lookup) {
+  const cx = 280, cy = 195, R = 155;
+  const pt = (k, v) => { const a = (-90 + k * 72) * Math.PI / 180; return [cx + R * (v / 5) * Math.cos(a), cy + R * (v / 5) * Math.sin(a)]; };
+  const xy = (k, v) => pt(k, v).map(n => n.toFixed(1)).join(',');
+  const ech = regard === 'Boussole' ? scaleBoussole : Number;
+  let s = '<svg class="radar-volee" viewBox="-20 0 600 385" role="group" aria-label="Radar des compétences psychosociales, un tracé par élève ; valeurs dans le tableau dessous">';
+  for (let n = 1; n <= 5; n++) s += `<polygon points="${[0, 1, 2, 3, 4].map(k => xy(k, n)).join(' ')}" fill="none" stroke="var(--line)"/>`;
+  const etiquettes = [
+    [280, 24, 'middle', ['Problème / décision']], [438, 145, 'start', ['Communication']], [352, 346, 'start', ['Stress /', 'émotions']],
+    [208, 346, 'end', ['Conscience', 'de soi']], [122, 135, 'end', ['Pensée', 'critique']],
+  ];
+  etiquettes.forEach(([x, y, ancre, lignes], k) => {
+    const [ex, ey] = pt(k, 5);
+    s += `<line x1="${cx}" y1="${cy}" x2="${ex}" y2="${ey}" stroke="var(--line)"/>`;
+    s += `<text text-anchor="${ancre}" fill="var(--ink)">${lignes.map((l, j) => `<tspan x="${x}" y="${y + j * 20}">${esc(l)}</tspan>`).join('')}</text>`;
+  });
+  for (const se of series) s += `<polygon points="${se.brut.map((v, k) => xy(k, ech(v))).join(' ')}" fill="none" stroke="${se.couleur}" stroke-width="2.5" stroke-linejoin="round"${se.tirets ? ' stroke-dasharray="7 4"' : ''}/>`;
+  for (const se of series) se.brut.forEach((v, k) => {
+    const cle = `r${k}-${v}`; // points superposés : la bulle nomme tous les élèves qui ont cette valeur
+    lookup[cle] = [`${DOMAINES_COURTS[k]} · ${fmt2(v)}`, ...series.filter(x => x.brut[k] === v).map(x => x.nom)];
+    const [x, y] = pt(k, ech(v));
+    s += `<circle data-k="${cle}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="${se.couleur}" stroke="var(--card)" stroke-width="1.5"/>`;
+  });
+  return s + '</svg>';
+}
+
+function carteRadarVolee(inscs) {
+  const st = radarVolee;
+  const regard = REGARDS.find(r => r.key === st.regard);
+  const toutes = seriesRadarVolee(inscs, st.regard, st.moment);
+  const series = toutes.filter(x => x.brut), sans = toutes.filter(x => !x.brut);
+  const visibles = series.filter(x => !st.masques.has(x.id));
+  const lookup = {};
+  const zone = h('div', { class: 'radar-wrap', svg: radarVoleeSVG(visibles, st.regard, lookup) });
+  wireTooltips(zone, lookup);
+  const tousVisibles = visibles.length === series.length;
+  const basculer = id => { if (st.masques.has(id)) st.masques.delete(id); else st.masques.add(id); refresh(); };
+  const toutBasculer = () => { for (const x of series) { if (tousVisibles) st.masques.add(x.id); else st.masques.delete(x.id); } refresh(); };
+  return card('Radar de la volée', {
+    hint: `Un tracé par élève, de 1 à ${regard.max}${st.regard === 'Boussole' ? ' (ramené sur 1–5 pour le tracé)' : ''}. Cliquez sur un nom pour l'afficher ou le masquer.`,
+  },
+  h('div', { class: 'radar-choix' },
+    seg(REGARDS.map(r => ({ value: r.key, label: r.key === 'Boussole' ? 'Coach' : r.label })), st.regard, v => { st.regard = v; refresh(); }, 'Regard affiché'),
+    seg(['Entrée', 'Sortie'], st.moment, v => { st.moment = v; refresh(); }, 'Moment de la passation')),
+  !series.length ? empty(`Aucune réponse complète pour ce regard (${regard.label}, ${st.moment.toLowerCase()}).`) : [
+    h('div', { class: 'legend', role: 'group', 'aria-label': 'Élèves affichés sur le radar' },
+      series.map(x => h('button', { type: 'button', class: 'legend-item bascule', 'aria-pressed': String(!st.masques.has(x.id)), onClick: () => basculer(x.id) },
+        h('span', { class: `trait${x.tirets ? ' tirets' : ''}`, style: { borderColor: x.couleur } }), x.nom)),
+      series.length > 1 && h('button', { type: 'button', class: 'legend-item ghost', onClick: toutBasculer }, tousVisibles ? 'Tout masquer' : 'Tout afficher')),
+    zone,
+    h('details', null, h('summary', null, 'Voir les valeurs'),
+      h('div', { class: 'scroll-x' }, h('table', { class: 'tbl' },
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Élève'), DOMAINES_COURTS.map(d => h('th', { scope: 'col', class: 'num' }, d)))),
+        h('tbody', null, visibles.map(x => h('tr', null, h('th', { scope: 'row' }, x.nom), x.brut.map(v => h('td', { class: 'num' }, fmt2(v)))))))))],
+  series.length > 0 && sans.length > 0 && h('p', { class: 'hint' }, `Sans réponse complète : ${sans.map(x => x.nom).join(', ')}.`));
+}
+
 /** Volée montrée d'abord : celle en cours, sinon la dernière commencée, sinon la suivante (parmi celles qui ont des élèves). */
 function voleeInitiale(liste) {
   const ref = refDate(), v = voleeAt(ref);
@@ -87,7 +160,8 @@ function vueVolee(params) {
     card(v.Title, { hint: `${fmtDate(v.DateDebut)} – ${fmtDate(v.DateFin)}. Une passation est complète avec ses ${REGARDS.length} regards : ${REGARDS.map(r => r.label).join(', ')}.` },
       lignes.length ? h('div', { class: 'scroll-x' }, h('table', { class: 'tbl cps-volee' },
         h('thead', null, h('tr', null, ['Élève', 'Entrée', 'Sortie'].map(t => h('th', { scope: 'col' }, t)), h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Actions')))),
-        h('tbody', null, lignes))) : empty('Aucun élève dans cette volée.')));
+        h('tbody', null, lignes))) : empty('Aucun élève dans cette volée.')),
+    inscs.length > 0 && carteRadarVolee(inscs));
 }
 
 export function render(params) {

@@ -26,3 +26,14 @@ test('quatre regards : complète', async () => {
   await S.store.add('RS_CPS', { InscriptionID: 2, EleveID: 2, Moment: 'Sortie', DatePassation: '2026-12-20', ...scores(tous) });
   assert.deepEqual(avancementCPS(2, 'Sortie').manquants, []);
 });
+test('radar de la volée : couleur stable par élève, regard incomplet non tracé', async () => {
+  const { seriesRadarVolee } = await import('../js/screens/cps.js');
+  const inscs = [2, 1, 3, 4, 5, 6, 7, 8, 9].map(ID => ({ i: { ID }, nom: `E${ID}` }));
+  const s = seriesRadarVolee(inscs, 'Eleve', 'Entrée');
+  assert.deepEqual(s.find(x => x.id === 1).brut, [3, 3, 3, 3, 3]);
+  assert.equal(s.find(x => x.id === 2).brut, null);
+  assert.equal(seriesRadarVolee(inscs, 'Parents', 'Entrée').find(x => x.id === 1).brut, null);
+  assert.equal(s.find(x => x.id === 1).couleur, 'var(--cat1)');
+  assert.equal(s.find(x => x.id === 9).couleur, 'var(--cat1)');
+  assert.equal(s.find(x => x.id === 9).tirets, true);
+});

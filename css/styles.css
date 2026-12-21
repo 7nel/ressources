@@ -910,3 +910,12 @@ details.sub-fold > .hint { margin: 0 0 8px; }
   .cps-volee td[data-label]::before { content: attr(data-label); display: block; font-size: .875rem; color: var(--muted); margin-bottom: 4px; }
   .cps-volee .btn { min-height: 44px; }
 }
+
+/* ---- Radar de la volée (page CPS) ---- */
+.radar-choix { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 12px; }
+.radar-volee text { font-size: 15px; }
+@media (max-width: 560px) { .radar-volee text { font-size: 18px; } } /* ≈ 9,5 px à l'écran ; mêmes valeurs dans le tableau */
+.legend-item .trait { width: 20px; border-top: 4px solid; flex: none; }
+.legend-item .trait.tirets { border-top-style: dashed; }
+.legend-item.bascule[aria-pressed="false"] { color: var(--muted); border-style: dashed; text-decoration: line-through; }
+.legend-item.bascule[aria-pressed="false"] .trait { opacity: .35; }
