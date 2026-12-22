@@ -28,6 +28,14 @@ test('volées dans l\'ordre, sans chevauchement, phases ordonnées', () => {
   });
 });
 
+test('V2 de la reprise d\'automne au dernier jour avant Noël (Valais romand)', () => {
+  const v = buildSeed().lists.RS_Volees;
+  assert.deepEqual(dates({ RS_Volees: v }, '2026-27 V2'), ['2026-10-26', '2026-11-04', '2026-12-07', '2026-12-23']);
+  assert.equal(voleeOf('2026-10-23', v), null);
+  assert.equal(phaseOf('2026-12-23', voleeOf('2026-12-23', v)), 'Ré-exposition');
+  assert.equal(voleeOf('2026-12-24', v), null);
+});
+
 test('V3 jusqu\'au 25 mars, vacances, V4 dès le 5 avril', () => {
   const v = buildSeed().lists.RS_Volees;
   assert.equal(voleeOf('2027-03-25', v).Title, '2026-27 V3');

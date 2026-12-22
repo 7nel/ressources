@@ -40,7 +40,7 @@ export function buildSeed() {
   }));
   const coursByTitle = Object.fromEntries(C.map(c => [c.rec.Title, c.rec]));
 
-  /* ---------- Volées (V3 et V4 : dates fixées le 2026-12-21, fin de la V4 le 2026-12-22 ; V5 fixée le 2026-12-22, fin le dernier jour de classe du plan de scolarité du Valais romand ; phases V2 : proposition à vérifier) ---------- */
+  /* ---------- Volées (V3 et V4 : dates fixées le 2026-12-21, fin de la V4 le 2026-12-22 ; V5 fixée le 2026-12-22, fin le dernier jour de classe du plan de scolarité du Valais romand ; V2 fixée le 2026-12-22, du jour de la reprise d'automne au dernier jour avant Noël) ---------- */
   const V = [
     ['2025-26 V5', '2025-26', '2026-05-18', '2026-05-25', '2026-06-08', '2026-06-19'],
     ['2026-27 V1', '2026-27', '2026-08-31', '2026-09-07', '2026-10-05', '2026-10-16'],
