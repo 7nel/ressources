@@ -1,6 +1,6 @@
 import { S, nav, eleve, cours, refDate, moi, isCoord, mesCours, coursActifs, voleeAt, inscriptionsEnCours, nomEleve, labels } from '../state.js';
 import { h, card, btn, field, select, input, textarea, seg, levelPicker, levelLegend, phaseBadge, notice, toast, checkbox, empty, redraw, ctPair, reperesSuivi, choixAbsence, badge } from '../ui.js';
-import { phaseOf, semaineCle, sortBy, fmtDate, daysBetween, parseNote, fmtNote, evalMode, FORMATIF, DEF_C, DEF_T, heuresJour, libelleAbsence, fmtHeures, estMercredi } from '../domain.js';
+import { prochainCours, phaseOf, semaineCle, sortBy, fmtDate, daysBetween, parseNote, fmtNote, evalMode, FORMATIF, DEF_C, DEF_T, heuresJour, libelleAbsence, fmtHeures, estMercredi } from '../domain.js';
 
 const state = { coursId: null, date: null, forDate: null, portee: 'Séance', mode: 'cot' };
 
@@ -25,7 +25,8 @@ export function render(params) {
   const root = h('div', { class: 'page' });
   let rows = {}; // eleveId → saisie en cours
   let evalEdit = null; // résultat d'évaluation déjà enregistré, rouvert pour correction
-  const common = { devoir: travail?.Type === 'Devoir' ? travail.Title : '', sujet: travail?.Type === 'Évaluation' ? travail.Title : '', coef: '1' };
+  let suite = null; // devoir et évaluation fixés pour la suite, propres au cours et à la date affichés
+  const common = { sujet: travail?.Type === 'Évaluation' ? travail.Title : '', coef: '1' };
 
   function draw() {
     const L = labels();
@@ -77,6 +78,14 @@ export function render(params) {
   }
 
   function cotations(c, v, phase, inscs, L) {
+    const cle = `${c.ID}|${state.date}`;
+    if (suite?.cle !== cle) {
+      const prochain = prochainCours(c.Title, state.date, d => !!voleeAt(d));
+      suite = { cle, devoir: '', dateDevoir: prochain, evaluation: '', dateEval: prochain };
+    }
+    // libellé du devoir non fait : celui annoncé pour ce jour s'il existe, sinon la date suffit
+    const devoirDuCours = () => (travail?.Type === 'Devoir' && travail.CoursID === c.ID ? travail : null)
+      || S.store.where('RS_Travaux', t => t.CoursID === c.ID && t.Type === 'Devoir' && t.Statut !== 'Annulé' && t.Echeance === state.date)[0];
     const suivisDuJour = S.store.where('RS_Suivis', s => s.CoursID === c.ID && s.DateSuivi === state.date);
     const deja = new Set(suivisDuJour.map(s => s.EleveID));
     // même règle que la saisie individuelle : l'auteur corrige pendant 7 jours, la coordination toujours
@@ -155,7 +164,10 @@ export function render(params) {
       const retire = r => !r.abs && !r.c && !r.t; // ligne rouverte, vidée : la saisie est supprimée
       const incomplete = todo.filter(({ e }) => { const r = rows[e.ID]; return !r.abs && !retire(r) && (!r.c || !r.t); });
       const sansDuree = todo.filter(({ e }) => { const r = rows[e.ID]; return r.abs && (!r.duree || (r.duree !== 'Journée' && !r.moment)); });
-      if (!todo.length) { errBox.replaceChildren(notice('Rien à enregistrer : touchez les pastilles d\'au moins un élève, ou cochez « absent ».', 'warn')); return; }
+      const fixes = [['Devoir', suite.devoir.trim(), suite.dateDevoir], ['Évaluation', suite.evaluation.trim(), suite.dateEval]].filter(([, titre]) => titre);
+      const malDate = fixes.find(([, , d]) => !d || d <= state.date);
+      if (malDate) { errBox.replaceChildren(notice(`${malDate[0] === 'Devoir' ? 'Devoir' : 'Évaluation'} à venir : choisissez une date après le ${fmtDate(state.date)}.`, 'danger')); return; }
+      if (!todo.length && !fixes.length) { errBox.replaceChildren(notice('Rien à enregistrer : touchez les pastilles d\'au moins un élève, ou cochez « absent », ou fixez un devoir ou une évaluation.', 'warn')); return; }
       if (sansDuree.length) {
         for (const { e } of sansDuree) {
           const l = rowEls.get(e.ID);
@@ -180,7 +192,6 @@ export function render(params) {
         return;
       }
       const nouveauDevoir = ({ e }) => rows[e.ID].dv && !rows[e.ID].dvDeja;
-      if (todo.some(nouveauDevoir) && !common.devoir.trim()) { errBox.replaceChildren(notice('Indiquez le devoir attendu (commun).', 'danger')); return; }
       const ensId = moi()?.ID ?? c.EnseignantID;
       const sk = semaineCle(state.date);
       const retires = []; // [liste, copie] : de quoi rétablir avec « Annuler »
@@ -214,9 +225,12 @@ export function render(params) {
           await S.store.add('RS_Devoirs', {
             Title: title, EleveID: e.ID, InscriptionID: i.ID, CoursID: c.ID, EnseignantID: ensId,
             DateConstat: state.date, SemaineCle: sk, Phase: phase, SansConsequence: phase === 'Décompression',
-            Description: common.devoir.trim(), Statut: 'Ouvert', DateResolution: null,
+            Description: devoirDuCours()?.Title || `Devoir du ${fmtDate(state.date)}`, Statut: 'Ouvert', DateResolution: null,
           });
         }
+      }
+      for (const [Type, Title, Echeance] of fixes) {
+        await S.store.add('RS_Travaux', { Title, Type, CoursID: c.ID, EnseignantID: ensId, Echeance, SemaineCle: semaineCle(Echeance), Statut: 'Prévu' });
       }
       if (travail?.Type === 'Devoir' && todo.some(nouveauDevoir)) await changeStatut('Contrôlé');
       const nAbs = todo.filter(({ e }) => rows[e.ID].abs).length;
@@ -231,16 +245,26 @@ export function render(params) {
       toast([nNew && `${nNew} suivi${nNew > 1 ? 's' : ''} enregistré${nNew > 1 ? 's' : ''}`, nMod && `${nMod} modifié${nMod > 1 ? 's' : ''}`,
         nAbs && `${nAbs} absence${nAbs > 1 ? 's' : ''} enregistrée${nAbs > 1 ? 's' : ''}`,
         nRet && `${nRet} saisie${nRet > 1 ? 's' : ''} supprimée${nRet > 1 ? 's' : ''}`,
+        ...fixes.map(([type, , d]) => `${type === 'Devoir' ? 'devoir fixé' : 'évaluation fixée'} au ${fmtDate(d)}`),
         nVides && `${nVides} sans pastille ni absence : non enregistré${nVides > 1 ? 's' : ''}`].filter(Boolean).join(' · '), 'ok', annuler);
       rows = {};
+      suite = null;
       draw();
     }
+    const dejaFixes = sortBy(S.store.where('RS_Travaux', t => t.CoursID === c.ID && t.Statut === 'Prévu' && t.Echeance > state.date), 'Echeance');
     return card(`Cotations · ${c.Title}`, { hint: 'Touchez une pastille pour coter, touchez-la à nouveau pour annuler. Élève absent : cochez « absent », puis heure, demi-journée ou journée. Un élève sans pastille ni absence n\'est pas enregistré. Pour corriger : « Modifier ».' },
       levelLegend(L),
       list,
       h('div', { class: 'form', style: { marginTop: '12px' } },
-        field('Devoir attendu (commun aux cases cochées)', input('text', common.devoir, { placeholder: 'ex. Exercices p. 34', onInput: ev => { common.devoir = ev.target.value; } }),
-          { help: phase === 'Décompression' ? 'Décompression : devoirs enregistrés sans conséquence.' : 'Les devoirs non faits comptent pour la retenue du vendredi.' }),
+        h('h3', null, 'Pour la suite'),
+        dejaFixes.length > 0 && h('p', { class: 'small muted' }, `Déjà fixé : ${dejaFixes.map(t => `${t.Type === 'Devoir' ? 'devoir' : 'évaluation'} « ${t.Title} » le ${fmtDate(t.Echeance)}`).join(' · ')}.`),
+        h('div', { class: 'row' },
+          field('Devoir pour le prochain cours', input('text', suite.devoir, { placeholder: 'ex. Exercices p. 34', onInput: ev => { suite.devoir = ev.target.value; } })),
+          field('Pour le', input('date', suite.dateDevoir, { 'aria-label': 'Date du devoir', onChange: ev => { suite.dateDevoir = ev.target.value; } }))),
+        h('div', { class: 'row' },
+          field('Évaluation fixée', input('text', suite.evaluation, { placeholder: 'ex. Fractions', onInput: ev => { suite.evaluation = ev.target.value; } })),
+          field('Le', input('date', suite.dateEval, { 'aria-label': 'Date de l\'évaluation', onChange: ev => { suite.dateEval = ev.target.value; } }))),
+        h('p', { class: 'hint' }, `Facultatif. La date proposée est celle du prochain cours selon la grille horaire ; changez-la si besoin. ${phase === 'Décompression' ? 'Décompression : devoirs non faits enregistrés sans conséquence.' : 'Les devoirs non faits comptent pour la retenue du vendredi.'}`),
         errBox),
       // hors du formulaire : le bouton colle au bas de l'écran tant que la carte (liste comprise) est visible
       h('div', { class: 'btn-row sticky-save' }, btn('Enregistrer', save)));

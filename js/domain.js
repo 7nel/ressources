@@ -188,6 +188,18 @@ export function periodes(date, moment) {
   return GRILLE[j]?.[moment] || [];
 }
 /**
+ * Date du prochain cours après `date`, selon la grille. `ouvert(jour)` écarte les jours sans classe (vacances, pause).
+ * Cours absent de la grille, ou rien dans les 60 jours : une semaine plus tard.
+ */
+export function prochainCours(titre, date, ouvert = () => true) {
+  const b = brancheDuCours(titre);
+  for (let n = 1; b && n <= 60; n++) {
+    const d = addDays(date, n);
+    if (MOMENTS.some(m => periodes(d, m).includes(b)) && ouvert(d)) return d;
+  }
+  return addDays(date, 7);
+}
+/**
  * Heures d'absence d'un \u00e9l\u00e8ve sur un jour, r\u00e9parties par branche selon la grille : { branche: heures }.
  * Une journ\u00e9e ou une demi-journ\u00e9e couvre ses p\u00e9riodes. Une heure va \u00e0 une p\u00e9riode du cours o\u00f9 elle a \u00e9t\u00e9 saisie,
  * sinon (coaching, cours hors grille) en \u00ab Non pr\u00e9cis\u00e9 \u00bb, sans d\u00e9passer la demi-journ\u00e9e. Le total \u00e9gale heuresJour.

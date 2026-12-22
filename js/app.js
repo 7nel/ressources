@@ -267,7 +267,7 @@ function welcome(changer = false) {
       h('p', { style: { marginTop: '10px' } }, 'Choisissez vos initiales. L\'application s\'adapte alors à votre travail :'),
       h('ul', { class: 'welcome-list' },
         h('li', null, h('strong', null, 'Accueil'), ' : vos cours, vos alertes et vos retenues, et vos tâches en tête de « À faire ».'),
-        h('li', null, h('strong', null, 'Saisie'), ' : la saisie de groupe s\'ouvre directement sur votre cours.'),
+        h('li', null, h('strong', null, 'Saisie'), ' : la saisie de groupe s\'ouvre directement sur votre cours ; vous y fixez aussi le devoir et l\'évaluation à venir.'),
         h('li', null, h('strong', null, 'Organisation'), ' : vos tâches, vos actions et les contrôles de vos cours ; les devoirs et évaluations de vos cours.'),
         h('li', null, h('strong', null, 'Suivis et notes'), ' : vos saisies sont enregistrées à vos initiales ; vous pouvez corriger les vôtres pendant 7 jours.'),
         h('li', null, h('strong', null, 'Échange'), ' : votre version est enregistrée dans le dossier partagé sous votre nom (RessourceS_initiales.json).')),
