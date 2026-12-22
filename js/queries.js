@@ -444,5 +444,35 @@ export function bilanCR(voleeIds) {
   // Bilans réalisés
   const bilans = ['Mise en route', 'Intermédiaire', 'Final'].map(type => ({ type, fait: actives.filter(i => bilanDe(i.ID, type)).length, sur: actives.length }));
 
-  return { effectifs, nActives: actives.length, profils, sansProfil, ct, notes, cps, absences, bilans };
+  // Orientation : stages et documents, rattachés à l'élève (ils suivent d'une volée à l'autre). Les stages annulés ne comptent pas.
+  const stagesDe = id => st().where('RS_Stages', x => x.EleveID === id && x.Statut !== 'Annulé');
+  const docFini = (id, type) => st().where('RS_DocsOrientation', d => d.EleveID === id && d.TypeDoc === type && d.Statut === 'Terminé').length > 0;
+  const nb = f => actives.filter(i => f(i.EleveID)).length;
+  const vus = new Map(); // un stage n'est compté qu'une fois, situé par rapport à la volée de l'inscription
+  for (const i of actives) {
+    const v = volee(i.VoleeID);
+    for (const x of stagesDe(i.EleveID)) {
+      if (vus.has(x.ID)) continue;
+      const fin = x.DateFin || x.DateDebut;
+      vus.set(x.ID, { statut: x.Statut, quand: !x.DateDebut || !v ? 'sansDate' : fin < v.DateDebut ? 'avant' : x.DateDebut > v.DateFin ? 'apres' : 'pendant', passe: x.Statut === 'Prévu' && !!fin && fin < refDate() });
+    }
+  }
+  const sts = [...vus.values()], compte = f => sts.filter(f).length;
+  const orientation = {
+    n: actives.length,
+    lignes: [
+      { label: 'Au moins un stage', n: nb(id => stagesDe(id).length > 0) },
+      { label: 'Stage effectué', n: nb(id => stagesDe(id).some(x => x.Statut === 'Effectué')) },
+      { label: 'CV terminé', n: nb(id => docFini(id, 'CV')) },
+      { label: 'Lettre de motivation terminée', n: nb(id => docFini(id, 'Lettre de motivation')) },
+      { label: 'Aucun stage ni document', n: nb(id => !stagesDe(id).length && !st().where('RS_DocsOrientation', d => d.EleveID === id).length) },
+    ],
+    stages: {
+      total: sts.length, effectues: compte(x => x.statut === 'Effectué'), prevus: compte(x => x.statut === 'Prévu'), demandes: compte(x => x.statut === 'Demandé'),
+      avant: compte(x => x.quand === 'avant'), pendant: compte(x => x.quand === 'pendant'), apres: compte(x => x.quand === 'apres'), sansDate: compte(x => x.quand === 'sansDate'),
+      aVerifier: compte(x => x.passe),
+    },
+  };
+
+  return { effectifs, nActives: actives.length, profils, sansProfil, ct, notes, cps, absences, bilans, orientation };
 }

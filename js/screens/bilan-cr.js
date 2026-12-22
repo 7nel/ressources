@@ -137,6 +137,17 @@ function bilansCard(b) {
   return card('Bilans réalisés', {}, h('div', { class: 'bcr-profils' }, b.bilans.map(x => ligne(x.type, x.fait, x.sur))));
 }
 
+function orientationCard(b) {
+  const o = b.orientation, s = o.stages;
+  const quand = [s.pendant && `${s.pendant} pendant la volée`, s.avant && `${s.avant} avant`, s.apres && `${s.apres} après sa fin`, s.sansDate && `${s.sansDate} sans date`].filter(Boolean).join(', ');
+  return card('Orientation', { hint: 'Stages et documents des élèves, tels que saisis dans l’app. Ils sont rattachés à l’élève et suivent d’une volée à l’autre. Les stages annulés ne sont pas comptés.' },
+    h('div', { class: 'bcr-profils' }, o.lignes.map(x => ligne(x.label, x.n, o.n))),
+    h('p', { class: 'bcr-effectifs' }, s.total
+      ? `${pl(s.total, 'stage', 'stages')} : ${pl(s.effectues, 'effectué', 'effectués')} · ${pl(s.prevus, 'prévu', 'prévus')} · ${pl(s.demandes, 'demandé', 'demandés')}${quand ? `. ${quand}.` : ''}`
+      : 'Aucun stage saisi.'),
+    s.aVerifier ? h('p', { class: 'small' }, h('strong', null, 'À vérifier : '), `${pl(s.aVerifier, 'stage « prévu » dont la date de fin est passée', 'stages « prévus » dont la date de fin est passée')} (statut à mettre à jour : effectué ou annulé).`) : null);
+}
+
 /** CSV du bilan (agrégé, sans nom d’élève) : séparateur « ; », virgule décimale, BOM UTF-8 pour Excel. */
 export function csvBilan(b, choisies, date) {
   const num = (v, d = 2) => v == null ? '' : Number(v).toFixed(d).replace('.', ',');
@@ -166,6 +177,11 @@ export function csvBilan(b, choisies, date) {
   add('Absences', 'Élèves sans absence', '', '', b.absences.sans, b.absences.n);
   for (const p of b.absences.phases) add('Absences', p.phase, 'heures', p.total, '', '');
   for (const x of b.bilans) add('Bilans réalisés', x.type, '', '', x.fait, x.sur);
+  for (const x of b.orientation.lignes) add('Orientation', x.label, '', '', x.n, b.orientation.n);
+  const so = b.orientation.stages;
+  add('Orientation', 'Stages', 'effectués', so.effectues, '', ''); add('Orientation', 'Stages', 'prévus', so.prevus, '', ''); add('Orientation', 'Stages', 'demandés', so.demandes, '', '');
+  add('Orientation', 'Stages', 'pendant la volée', so.pendant, '', ''); add('Orientation', 'Stages', 'avant la volée', so.avant, '', '');
+  add('Orientation', 'Stages', 'après la volée', so.apres, '', ''); add('Orientation', 'Stages', 'sans date', so.sansDate, '', '');
   add('Seuils (arbitraires)', 'Petite amélioration dès', '', num(SEUIL_PROFIL.petite, 1), '', ''); add('Seuils (arbitraires)', 'Nette amélioration dès', '', num(SEUIL_PROFIL.nette, 1), '', '');
   add('Seuils (arbitraires)', 'Domaine CPS en hausse dès', '', num(SEUIL_CPS_HAUSSE, 1), '', '');
   return '\uFEFF' + rows.map(r => r.map(esc).join(';')).join('\r\n') + '\r\n';
@@ -222,5 +238,5 @@ export function render() {
     card('Volées choisies', { hint: 'Les trois phases de chaque volée, à l’échelle de sa durée.' },
       h('div', { class: 'bcr-volees' }, choisies.map(ramp)),
       h('p', { class: 'bcr-effectifs' }, [pl(e.total, 'inscription', 'inscriptions'), pl(e.terminees, 'terminée', 'terminées'), `${e.enCours} en cours`, pl(e.interrompues, 'interrompue', 'interrompues')].join(' · '))),
-    enBref(b), profilsCard(b), cotationsCard(b), notesCard(b), cpsCard(b), absencesCard(b), bilansCard(b));
+    enBref(b), profilsCard(b), cotationsCard(b), notesCard(b), cpsCard(b), absencesCard(b), bilansCard(b), orientationCard(b));
 }
