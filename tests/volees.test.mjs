@@ -47,6 +47,13 @@ test('V4 jusqu\'au 21 mai, V5 dès le 24 mai', () => {
   assert.equal(phaseOf('2027-05-24', voleeOf('2027-05-24', v)), 'Décompression');
 });
 
+test('V5 jusqu\'au dernier jour de l\'année scolaire, le 2 juillet 2027', () => {
+  const v = buildSeed().lists.RS_Volees;
+  assert.deepEqual(dates({ RS_Volees: v }, '2026-27 V5'), ['2027-05-24', '2027-05-31', '2027-06-07', '2027-07-02']);
+  assert.equal(phaseOf('2027-07-02', voleeOf('2027-07-02', v)), 'Ré-exposition');
+  assert.equal(voleeOf('2027-07-03', v), null);
+});
+
 test('un ancien fichier importé reprend les nouvelles dates', async () => {
   const a = new LocalAdapter({ memoryOnly: true }); await a.init();
   await a.importJSON(JSON.stringify(ancien()));

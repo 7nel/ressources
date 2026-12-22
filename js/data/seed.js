@@ -40,14 +40,14 @@ export function buildSeed() {
   }));
   const coursByTitle = Object.fromEntries(C.map(c => [c.rec.Title, c.rec]));
 
-  /* ---------- Volées (V3 et V4 : dates fixées le 2026-12-21, fin de la V4 le 2026-12-22 ; phases V2 et V5 : proposition à vérifier) ---------- */
+  /* ---------- Volées (V3 et V4 : dates fixées le 2026-12-21, fin de la V4 le 2026-12-22 ; V5 fixée le 2026-12-22, fin le dernier jour de l'année scolaire ; phases V2 : proposition à vérifier) ---------- */
   const V = [
     ['2025-26 V5', '2025-26', '2026-05-18', '2026-05-25', '2026-06-08', '2026-06-19'],
     ['2026-27 V1', '2026-27', '2026-08-31', '2026-09-07', '2026-10-05', '2026-10-16'],
     ['2026-27 V2', '2026-27', '2026-10-26', '2026-11-04', '2026-12-07', '2026-12-23'],
     ['2026-27 V3', '2026-27', '2027-01-11', '2027-01-20', '2027-03-08', '2027-03-25'],
     ['2026-27 V4', '2026-27', '2027-04-05', '2027-04-12', '2027-05-03', '2027-05-21'],
-    ['2026-27 V5', '2026-27', '2027-05-24', '2027-05-31', '2027-06-07', '2027-06-17'],
+    ['2026-27 V5', '2026-27', '2027-05-24', '2027-05-31', '2027-06-07', '2027-07-02'],
   ].map(([t, a, d, r, x, f]) => add('RS_Volees', { Title: t, AnneeScolaire: a, DateDebut: d, DateDebutRemob: r, DateDebutReexpo: x, DateFin: f }));
   return { lists };
 }
