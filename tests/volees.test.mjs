@@ -8,7 +8,7 @@ import { voleeOf, phaseOf, nextVolee } from '../js/domain.js';
 const F = ['DateDebut', 'DateDebutRemob', 'DateDebutReexpo', 'DateFin'];
 const dates = (lists, t) => F.map(k => lists.RS_Volees.find(v => v.Title === t)[k]);
 const V3 = ['2027-01-11', '2027-01-20', '2027-03-08', '2027-03-25'];
-const V4 = ['2027-04-05', '2027-04-12', '2027-05-03', '2027-05-14'];
+const V4 = ['2027-04-05', '2027-04-12', '2027-05-03', '2027-05-21'];
 
 /** Export d'avant le changement de planification. */
 const ancien = () => {
@@ -36,6 +36,15 @@ test('V3 jusqu\'au 25 mars, vacances, V4 dès le 5 avril', () => {
   assert.equal(voleeOf('2027-04-04', v), null);
   assert.equal(nextVolee('2027-03-26', v).Title, '2026-27 V4');
   assert.equal(phaseOf('2027-04-05', voleeOf('2027-04-05', v)), 'Décompression');
+});
+
+test('V4 jusqu\'au 21 mai, V5 dès le 24 mai', () => {
+  const v = buildSeed().lists.RS_Volees;
+  assert.equal(voleeOf('2027-05-21', v).Title, '2026-27 V4');
+  assert.equal(phaseOf('2027-05-21', voleeOf('2027-05-21', v)), 'Ré-exposition');
+  assert.equal(voleeOf('2027-05-22', v), null);
+  assert.equal(nextVolee('2027-05-22', v).Title, '2026-27 V5');
+  assert.equal(phaseOf('2027-05-24', voleeOf('2027-05-24', v)), 'Décompression');
 });
 
 test('un ancien fichier importé reprend les nouvelles dates', async () => {
